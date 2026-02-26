@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Hold to 2x",
+  "version": "0.1.0",
+  "description": "Hold pointer down on TVING player video to temporarily boost playback to 2x.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://tving.com/*",
+        "https://www.tving.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
