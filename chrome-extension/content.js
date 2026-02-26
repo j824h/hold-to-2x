@@ -53,6 +53,7 @@
   let overlayEl = null;
   let overlayRaf = 0;
   let overlayVisible = false;
+  let overlayHost = null;
 
   function nowMs() {
     return typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -140,7 +141,30 @@
       </div>
     `;
     document.documentElement.appendChild(overlayEl);
+    overlayHost = document.documentElement;
     return overlayEl;
+  }
+
+  function getOverlayHost() {
+    const fsEl = document.fullscreenElement;
+    if (fsEl instanceof Element && activeVideo && fsEl.contains(activeVideo)) {
+      return fsEl;
+    }
+    return document.documentElement;
+  }
+
+  function ensureOverlayHost() {
+    if (!overlayEl) {
+      return;
+    }
+
+    const nextHost = getOverlayHost();
+    if (!nextHost || overlayHost === nextHost) {
+      return;
+    }
+
+    nextHost.appendChild(overlayEl);
+    overlayHost = nextHost;
   }
 
   function cancelOverlayRaf() {
@@ -156,6 +180,7 @@
       return;
     }
 
+    ensureOverlayHost();
     const rect = activeVideo.getBoundingClientRect();
     overlayEl.style.left = `${rect.left + rect.width / 2}px`;
     overlayEl.style.top = `${rect.top + rect.height / 2}px`;
