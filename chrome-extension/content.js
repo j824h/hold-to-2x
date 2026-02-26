@@ -5,6 +5,7 @@
   const BOOST_RATE = 2.0;
   const SUPPRESS_CLICK_WINDOW_MS = 500;
   const MIN_VISIBLE_VIDEO_AREA = 2000;
+  const OVERLAY_TOP_OFFSET_PX = 20;
 
   const BASE_IGNORE_SELECTORS = [
     "a",
@@ -73,7 +74,7 @@
           position: fixed;
           left: 0;
           top: 0;
-          transform: translate(-50%, -50%) scale(0.9);
+          transform: translateX(-50%) scale(0.9);
           opacity: 0;
           pointer-events: none;
           z-index: 2147483646;
@@ -83,7 +84,7 @@
 
         #tving-hold2x-overlay.is-visible {
           opacity: 1;
-          transform: translate(-50%, -50%) scale(1);
+          transform: translateX(-50%) scale(1);
         }
 
         #tving-hold2x-overlay .tving-hold2x-chip {
@@ -183,7 +184,7 @@
     ensureOverlayHost();
     const rect = activeVideo.getBoundingClientRect();
     overlayEl.style.left = `${rect.left + rect.width / 2}px`;
-    overlayEl.style.top = `${rect.top + rect.height / 2}px`;
+    overlayEl.style.top = `${rect.top + OVERLAY_TOP_OFFSET_PX}px`;
     overlayRaf = requestAnimationFrame(updateOverlayPosition);
   }
 
