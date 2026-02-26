@@ -23,6 +23,7 @@ Manifest V3 extension for temporary playback boost on TVING:
 ## Behavior details
 
 - Long-press threshold: `280ms`
+- Shows a centered TVING-style `2x` badge while hold boost is active
 - Suppresses the post-long-press click (capture phase) so release does not toggle play/pause
 - Ignores control UI targets (`button`, slider/controls layers, etc.)
 - Uses pointer capture and handles `pointercancel`, `blur`, and `visibilitychange`

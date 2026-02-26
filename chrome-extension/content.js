@@ -50,9 +50,132 @@
 
   let suppressClickUntil = 0;
   let suppressClickRoot = null;
+  let overlayEl = null;
+  let overlayRaf = 0;
+  let overlayVisible = false;
 
   function nowMs() {
     return typeof performance !== "undefined" ? performance.now() : Date.now();
+  }
+
+  function ensureOverlay() {
+    if (overlayEl) {
+      return overlayEl;
+    }
+
+    const styleId = "tving-hold2x-overlay-style";
+    if (!document.getElementById(styleId)) {
+      const style = document.createElement("style");
+      style.id = styleId;
+      style.textContent = `
+        #tving-hold2x-overlay {
+          position: fixed;
+          left: 0;
+          top: 0;
+          transform: translate(-50%, -50%) scale(0.9);
+          opacity: 0;
+          pointer-events: none;
+          z-index: 2147483646;
+          transition: opacity 120ms ease, transform 140ms ease;
+          will-change: transform, opacity;
+        }
+
+        #tving-hold2x-overlay.is-visible {
+          opacity: 1;
+          transform: translate(-50%, -50%) scale(1);
+        }
+
+        #tving-hold2x-overlay .tving-hold2x-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.5rem;
+          padding: 0.7rem 0.95rem;
+          border-radius: 999px;
+          border: 1px solid rgba(255, 255, 255, 0.2);
+          background: rgba(14, 14, 14, 0.82);
+          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+          color: #fff;
+          font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+          font-weight: 700;
+          letter-spacing: 0.02em;
+          font-size: 1.1rem;
+          line-height: 1;
+        }
+
+        #tving-hold2x-overlay .tving-hold2x-label {
+          min-width: 1.85rem;
+          text-align: center;
+        }
+
+        #tving-hold2x-overlay .tving-hold2x-icon {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 1.25rem;
+          height: 1.25rem;
+          color: #ff153c;
+        }
+
+        #tving-hold2x-overlay .tving-hold2x-icon svg {
+          width: 100%;
+          height: 100%;
+          display: block;
+          fill: currentColor;
+        }
+      `;
+      document.documentElement.appendChild(style);
+    }
+
+    overlayEl = document.createElement("div");
+    overlayEl.id = "tving-hold2x-overlay";
+    overlayEl.setAttribute("aria-hidden", "true");
+    overlayEl.innerHTML = `
+      <div class="tving-hold2x-chip">
+        <span class="tving-hold2x-label">2x</span>
+        <span class="tving-hold2x-icon">
+          <svg viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+            <path d="M 10,24 18.5,18 10,12 V 24 z M 19,12 V 24 L 27.5,18 19,12 z"></path>
+          </svg>
+        </span>
+      </div>
+    `;
+    document.documentElement.appendChild(overlayEl);
+    return overlayEl;
+  }
+
+  function cancelOverlayRaf() {
+    if (overlayRaf) {
+      cancelAnimationFrame(overlayRaf);
+      overlayRaf = 0;
+    }
+  }
+
+  function updateOverlayPosition() {
+    if (!overlayVisible || !overlayEl || !activeVideo || !activeVideo.isConnected) {
+      cancelOverlayRaf();
+      return;
+    }
+
+    const rect = activeVideo.getBoundingClientRect();
+    overlayEl.style.left = `${rect.left + rect.width / 2}px`;
+    overlayEl.style.top = `${rect.top + rect.height / 2}px`;
+    overlayRaf = requestAnimationFrame(updateOverlayPosition);
+  }
+
+  function showBoostOverlay() {
+    ensureOverlay();
+    overlayVisible = true;
+    overlayEl.classList.add("is-visible");
+    cancelOverlayRaf();
+    updateOverlayPosition();
+  }
+
+  function hideBoostOverlay() {
+    overlayVisible = false;
+    cancelOverlayRaf();
+    if (overlayEl) {
+      overlayEl.classList.remove("is-visible");
+    }
   }
 
   function isVisibleElement(element) {
@@ -317,6 +440,7 @@
       previousRate = activeVideo.playbackRate;
       armed = true;
       applyBoostRate();
+      showBoostOverlay();
     }, HOLD_DELAY_MS);
 
     const captureCandidate =
@@ -338,6 +462,7 @@
     clearHoldTimer();
     disconnectRootObserver();
     releasePointerCapture();
+    hideBoostOverlay();
 
     activePointerId = null;
     activeVideo = null;
