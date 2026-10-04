@@ -13,6 +13,8 @@ generation. Keep future changes equally simple rather than inventing elaborate b
 - `icon.svg`: editable 128x128 source, with a 96x96 tile and 16px transparent padding.
 - `../chrome-extension/icons/icon-16.png`, `icon-32.png`, `icon-48.png`, `icon-128.png`:
   exported extension icons. All sizes use the same source.
+- `store/promo-small.svg` and `store/promo-small.png`: the same unmodified symbol,
+  centered on a plain 440x280 promotional tile. No text or player screenshot is invented.
 - `vendor/bootstrap-icons/`: original symbol and its original MIT license.
 
 ## Export
@@ -22,7 +24,11 @@ is used during export. Run from the repository root:
 
 ```sh
 node scripts/render-artwork.cjs icons
+node scripts/render-artwork.cjs promo
 ```
+
+With no argument, the command exports both sets. The store promotional tile is a
+listing asset; it is not included in the extension runtime ZIP.
 
 Check the smallest size at actual scale and inspect the icons on light and dark
 backgrounds before committing a new export. These PNGs are intended source-controlled

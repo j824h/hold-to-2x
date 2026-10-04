@@ -36,7 +36,7 @@ and no Chrome Web Store listing yet. Attach the ZIP and matching `.sha256` file.
       source/license. No image-model generation or elaborate custom tuning.
 - [x] Add and inspect the extension PNGs and declare them in the manifest in a separate
       artwork commit. Include third-party notices in the package.
-- [ ] Create the small promotional image from the same default symbol.
+- [x] Create the small promotional image from the same default symbol.
 - [ ] Capture a fresh, privacy-safe live-player screenshot.
 - [ ] Build with `--store`, load the extracted package, and rerun the live-player checks.
 - [ ] Publish the privacy policy to the public repository only after push approval,

@@ -123,7 +123,7 @@ service logo as the extension's identity. See [artwork sources](../assets/README
 | Asset | Requirement | Current status |
 | --- | --- | --- |
 | Extension icon | 128x128 PNG; additional 16/32/48 PNG sizes recommended | Prepared at all four sizes in `chrome-extension/icons/` |
-| Small promotional image | 440x280 | Pending |
+| Small promotional image | 440x280 | Prepared at `assets/store/promo-small.png` |
 | Screenshot | At least one, 1280x800 preferred or 640x400 | Pending fresh live-player capture |
 
 For a square icon, keep its artwork within a 96x96 area of the 128x128 canvas, leaving
