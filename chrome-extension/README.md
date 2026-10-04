@@ -67,3 +67,7 @@ node tests/browser-smoke.cjs
 It generates a local test clip and opens a separate headless browser. It does not use or
 modify your open browser tabs. These tests verify the gesture implementation, not every
 interaction with the live TVING service.
+
+## License
+
+[MIT](../LICENSE). Copyright (c) 2026 Junghyeon Park.
