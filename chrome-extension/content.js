@@ -546,6 +546,10 @@
       return;
     }
 
+    // A new press must not inherit click suppression from an earlier hold.
+    suppressClickUntil = 0;
+    suppressClickRoot = null;
+
     const context = resolvePressContext(event);
     if (!context) {
       return;
@@ -568,7 +572,7 @@
       return;
     }
 
-    endInteraction(true);
+    endInteraction(event.type === "pointerup");
   }
 
   function onClickCapture(event) {
