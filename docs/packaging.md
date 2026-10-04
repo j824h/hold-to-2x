@@ -47,8 +47,8 @@ node scripts/package-release.cjs --store
 
 Store mode additionally requires a declared `128x128` PNG icon. Declared icon headers
 and dimensions are checked; this is not a substitute for visually inspecting the images.
-The current icon-free pilot fails this check intentionally. A store ZIP check does not
-verify your promotional images, screenshots, account, or listing disclosures.
+The packaged icons satisfy the icon requirement. A store ZIP check does not verify
+your promotional images, screenshots, account, or listing disclosures.
 
 Chrome requires the manifest at the ZIP root and accurate manifest metadata. See
 [Prepare your extension](https://developer.chrome.com/docs/webstore/prepare) and

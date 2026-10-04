@@ -3,6 +3,12 @@
   "name": "Hold to 2x",
   "version": "0.1.0",
   "description": "Hold the left mouse button or Space for temporary 2x video playback. Release to restore. Currently supports TVING.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "content_scripts": [
     {
       "matches": [

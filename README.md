@@ -86,3 +86,6 @@ requests. See the [privacy policy](PRIVACY.md) for details.
 ## License
 
 [MIT](LICENSE). Copyright (c) 2026 Junghyeon Park.
+
+The icon uses Bootstrap Icons' standard fast-forward symbol. See
+[third-party artwork notices](THIRD_PARTY_NOTICES.md).

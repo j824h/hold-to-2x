@@ -113,20 +113,22 @@ section; do not put credentials in this repository, the public listing, or a scr
 
 These are tests to execute, not a claim that the latest live player has passed them.
 
-## Images Still Required
+## Artwork
 
-No AI-generated images. Do not use a service logo as the extension's identity.
+Use conventional symbols and simple default-based layouts, not elaborate AI-generated
+illustrations or overly specific tuning. The icon uses Bootstrap's unmodified
+fast-forward symbol with a plain charcoal tile. No image model was used. Do not use a
+service logo as the extension's identity. See [artwork sources](../assets/README.md).
 
 | Asset | Requirement | Current status |
 | --- | --- | --- |
-| Extension icon | 128x128 PNG; additional 16/32/48 PNG sizes recommended | Pending artwork choice |
+| Extension icon | 128x128 PNG; additional 16/32/48 PNG sizes recommended | Prepared at all four sizes in `chrome-extension/icons/` |
 | Small promotional image | 440x280 | Pending |
 | Screenshot | At least one, 1280x800 preferred or 640x400 | Pending fresh live-player capture |
 
 For a square icon, keep its artwork within a 96x96 area of the 128x128 canvas, leaving
-transparent padding. Use original manually made artwork or an existing openly licensed
-asset with its license retained. If a third-party asset is used, add the source and
-license notice and include the required notice in the release ZIP before packaging.
+transparent padding. Start from a standard openly licensed asset and retain its source
+and license. The Bootstrap notice is included in the release ZIP with the icons.
 Inspect every size on light and dark backgrounds. Screenshots must show the actual
 extension experience, not an invented player mockup.
 
