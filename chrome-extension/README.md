@@ -1,5 +1,8 @@
 # Hold to 2x
 
+Implementation notes for the extension. See the [project README](../README.md) for
+installation, current site support, and the broader product direction.
+
 Manifest V3 extension for temporary playback boost on TVING:
 
 - Hold the left mouse button on player video, or hold Space: 2.0x
