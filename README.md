@@ -71,6 +71,8 @@ node --test tests/content.test.cjs
 See [implementation notes and browser tests](chrome-extension/README.md) for detailed
 behavior, the reference implementation, and the isolated browser smoke test.
 
+To build a minimal release ZIP and its checksum, see [release packaging](docs/packaging.md).
+
 For bug reports, include the Chrome and extension versions, windowed/fullscreen mode,
 whether the video was playing or paused, and the steps to reproduce. Do not post
 passwords, cookies, account details, or private DOM captures.
