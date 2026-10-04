@@ -1,9 +1,10 @@
 (() => {
   "use strict";
 
-  const HOLD_DELAY_MS = 280;
+  // YouTube player 8ab5c328: Pb (hold), R_ (cleanup), Wba (per-press click flag).
+  const HOLD_DELAY_MS = 500;
   const BOOST_RATE = 2.0;
-  const SUPPRESS_CLICK_WINDOW_MS = 500;
+  const MOVE_CANCEL_DISTANCE_PX = 10;
   const MIN_VISIBLE_VIDEO_AREA = 2000;
   const OVERLAY_TOP_OFFSET_PX = 20;
 
@@ -37,28 +38,27 @@
   const site = TVING_CONFIG;
   const ignoreSelector = [...BASE_IGNORE_SELECTORS, ...site.controlSelectors].join(",");
 
-  let activePointerId = null;
   let holdTimer = null;
   let activeVideo = null;
   let activeRoot = null;
-  let activeCaptureElement = null;
   let rootObserver = null;
+  let trackingMouse = false;
+  let lastMouseX = 0;
+  let lastMouseY = 0;
   let pointerX = 0;
   let pointerY = 0;
 
   let armed = false;
   let previousRate = 1;
+  let previouslyPaused = false;
 
-  let suppressClickUntil = 0;
-  let suppressClickRoot = null;
+  let mousePress = null;
+  let keyboardState = null;
+  let spacePress = null;
   let overlayEl = null;
   let overlayRaf = 0;
   let overlayVisible = false;
   let overlayHost = null;
-
-  function nowMs() {
-    return typeof performance !== "undefined" ? performance.now() : Date.now();
-  }
 
   function ensureOverlay() {
     if (overlayEl) {
@@ -123,6 +123,14 @@
           height: 100%;
           display: block;
           fill: currentColor;
+        }
+
+        .tving-hold2x-active .cjp__ui-control:not(.cjp__ui-control-bg),
+        .tving-hold2x-active .cjp__ui-top-con,
+        .tving-hold2x-active .cjp__ui-bottom-con,
+        .tving-hold2x-active .cjp__ui-bigplay {
+          visibility: hidden !important;
+          opacity: 0 !important;
         }
       `;
       document.documentElement.appendChild(style);
@@ -370,7 +378,7 @@
       }
     }
 
-    return { root, video };
+    return { root: root?.closest(".cjp-wrap") || root, video };
   }
 
   function clearHoldTimer() {
@@ -387,25 +395,6 @@
     }
   }
 
-  function releasePointerCapture() {
-    if (!activeCaptureElement || activePointerId === null) {
-      return;
-    }
-
-    try {
-      if (
-        typeof activeCaptureElement.hasPointerCapture === "function" &&
-        activeCaptureElement.hasPointerCapture(activePointerId)
-      ) {
-        activeCaptureElement.releasePointerCapture(activePointerId);
-      }
-    } catch (_err) {
-      // no-op
-    }
-
-    activeCaptureElement = null;
-  }
-
   function attachRootObserver(root) {
     disconnectRootObserver();
 
@@ -414,22 +403,25 @@
     }
 
     rootObserver = new MutationObserver(() => {
-      if (activePointerId === null) {
+      if (!activeVideo) {
         return;
       }
 
       if (activeVideo && activeVideo.isConnected) {
+        onEligibilityChange();
         return;
       }
 
       const replacement = findVideoInRoot(root, pointerX, pointerY);
       if (!replacement) {
-        endInteraction(false);
+        endInteraction();
         return;
       }
 
       activeVideo = replacement;
-      if (armed) {
+      if (!isEligible(activeVideo)) {
+        endInteraction();
+      } else if (armed) {
         applyBoostRate();
       }
     });
@@ -447,178 +439,203 @@
     }
   }
 
-  function beginInteraction(context, event) {
-    activePointerId = event.pointerId;
-    activeVideo = context.video;
-    activeRoot = context.root;
-    pointerX = event.clientX;
-    pointerY = event.clientY;
-    armed = false;
+  function isEligible(video) {
+    return video && video.isConnected && isVisibleElement(video) && !document.hidden &&
+      !video.ended && !video.error && video.duration !== Infinity &&
+      document.pictureInPictureElement !== video;
+  }
 
-    attachRootObserver(activeRoot);
-    clearHoldTimer();
+  function playVideo(video) {
+    const result = video.play();
+    if (result && typeof result.catch === "function") {
+      result.catch(() => {});
+    }
+  }
 
-    holdTimer = window.setTimeout(() => {
-      if (activePointerId !== event.pointerId || !activeVideo || !activeVideo.isConnected) {
-        return;
-      }
+  function prepareInteraction(context) {
+    if (!activeVideo) {
+      activeVideo = context.video;
+      activeRoot = context.root;
+      attachRootObserver(activeRoot);
+    }
+  }
 
-      previousRate = activeVideo.playbackRate;
-      armed = true;
-      applyBoostRate();
-      showBoostOverlay();
+  function activateBoost() {
+    holdTimer = null;
+    if (!isEligible(activeVideo)) {
+      endInteraction();
+      return;
+    }
 
-      // Capturing before the hold activates retargets ordinary play/pause clicks.
-      const captureCandidate =
-        (context.root instanceof Element && context.root) ||
-        (event.target instanceof Element && event.target) ||
-        context.video;
+    armed = true;
+    previousRate = activeVideo.playbackRate;
+    previouslyPaused = activeVideo.paused;
+    applyBoostRate();
+    showBoostOverlay();
+    activeRoot?.classList.add("tving-hold2x-active");
+    playVideo(activeVideo);
+    if (mousePress) mousePress.suppressClick = true;
+    if (keyboardState) keyboardState.suppressKeyUp = true;
+  }
 
-      try {
-        if (captureCandidate && typeof captureCandidate.setPointerCapture === "function") {
-          captureCandidate.setPointerCapture(event.pointerId);
-          activeCaptureElement = captureCandidate;
-        }
-      } catch (_err) {
-        activeCaptureElement = null;
-      }
-    }, HOLD_DELAY_MS);
+  function startHoldTimer() {
+    // YouTube's g.hq starts the shared mouse/Space timer only if it is idle.
+    if (!armed && holdTimer === null) {
+      holdTimer = window.setTimeout(activateBoost, HOLD_DELAY_MS);
+    }
   }
 
   function resetState() {
     clearHoldTimer();
     disconnectRootObserver();
-    releasePointerCapture();
     hideBoostOverlay();
 
-    activePointerId = null;
     activeVideo = null;
     activeRoot = null;
+    trackingMouse = false;
+    lastMouseX = 0;
+    lastMouseY = 0;
     pointerX = 0;
     pointerY = 0;
     previousRate = 1;
+    previouslyPaused = false;
     armed = false;
   }
 
-  function endInteraction(allowClickSuppression) {
-    const shouldSuppressClick = allowClickSuppression && armed;
-
+  function endInteraction() {
     if (armed && activeVideo && activeVideo.isConnected) {
       activeVideo.playbackRate = previousRate;
+      activeRoot?.classList.remove("tving-hold2x-active");
+      activeRoot?.classList.remove("uihide");
+      if (previouslyPaused) activeVideo.pause();
     }
 
-    if (shouldSuppressClick) {
-      suppressClickUntil = nowMs() + SUPPRESS_CLICK_WINDOW_MS;
-      suppressClickRoot = activeRoot instanceof Element && activeRoot.isConnected ? activeRoot : null;
-    }
-
+    activeRoot?.classList.remove("tving-hold2x-active");
     resetState();
   }
 
-  function isClickInsideSuppressedRegion(target) {
-    if (!(target instanceof Element)) {
-      return false;
+  function onMouseDown(event) {
+    const root = findPlayerRootFromElement(event.target);
+    if (root) {
+      // Like Wba: every player mousedown resets the flag, including controls/right-clicks.
+      mousePress = { root: root.closest(".cjp-wrap") || root, suppressClick: false };
     }
 
-    if (suppressClickRoot && suppressClickRoot.isConnected) {
-      return suppressClickRoot.contains(target);
-    }
-
-    if (target.closest("video")) {
-      return true;
-    }
-
-    for (const selector of site.playerRootSelectors) {
-      if (target.closest(selector)) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  function onPointerDown(event) {
-    if (activePointerId !== null) {
+    if (typeof event.button === "number" && event.button !== 0) {
       return;
     }
-
-    if (!event.isPrimary || event.button !== 0) {
-      return;
-    }
-
-    // A new press must not inherit click suppression from an earlier hold.
-    suppressClickUntil = 0;
-    suppressClickRoot = null;
 
     const context = resolvePressContext(event);
-    if (!context) {
+    if (!context || !isEligible(context.video)) {
       return;
     }
 
-    beginInteraction(context, event);
+    mousePress = { root: context.root, suppressClick: false };
+    prepareInteraction(context);
+    trackingMouse = true;
+    pointerX = event.clientX;
+    pointerY = event.clientY;
+    lastMouseX = event.pageX;
+    lastMouseY = event.pageY;
+    startHoldTimer();
   }
 
-  function onPointerMove(event) {
-    if (event.pointerId !== activePointerId) {
+  function onMouseMove(event) {
+    if (!trackingMouse || armed) {
       return;
     }
 
+    // Pb.S compares consecutive positions, not distance from the original press.
+    const dx = event.pageX - lastMouseX;
+    const dy = event.pageY - lastMouseY;
+    if (!(Math.sqrt(dx * dx + dy * dy) < MOVE_CANCEL_DISTANCE_PX)) {
+      endInteraction();
+      return;
+    }
+    lastMouseX = event.pageX;
+    lastMouseY = event.pageY;
     pointerX = event.clientX;
     pointerY = event.clientY;
   }
 
-  function onPointerEnd(event) {
-    if (event.pointerId !== activePointerId) {
-      return;
+  function onMouseUp() {
+    if (trackingMouse) {
+      endInteraction();
     }
+  }
 
-    endInteraction(event.type === "pointerup");
+  function onDragStart(event) {
+    if (trackingMouse) event.preventDefault();
   }
 
   function onClickCapture(event) {
-    if (nowMs() > suppressClickUntil) {
+    if (!mousePress?.suppressClick || !(event.target instanceof Element) ||
+        !mousePress.root?.contains(event.target)) {
       return;
     }
-
-    if (!isClickInsideSuppressedRegion(event.target)) {
-      return;
-    }
-
-    suppressClickUntil = 0;
-    suppressClickRoot = null;
 
     event.preventDefault();
     event.stopImmediatePropagation();
   }
 
-  function onVisibilityChange() {
-    if (document.hidden && activePointerId !== null) {
-      endInteraction(false);
+  function resolveKeyboardContext(event) {
+    if (eventHitsIgnoredControl(event.target)) return null;
+    const root = findPlayerRootFromElement(event.target);
+    const video = (root && findVideoInRoot(root, 0, 0)) ||
+      bestVideo(Array.from(document.querySelectorAll("video")), 0, 0, false);
+    if (!isEligible(video)) return null;
+    const playerRoot = root || findPlayerRootFromElement(video) || video;
+    return { root: playerRoot.closest(".cjp-wrap") || playerRoot, video };
+  }
+
+  function onKeyDown(event) {
+    if (!event.repeat && keyboardState) keyboardState.suppressKeyUp = false;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const context = resolveKeyboardContext(event);
+    if (!context) return;
+    keyboardState = keyboardState || { suppressKeyUp: false };
+    if (event.code !== "Space" && event.keyCode !== 32) return;
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat) spacePress = context;
+    if (event.repeat || armed) return;
+    prepareInteraction(context);
+    startHoldTimer();
+  }
+
+  function onKeyUp(event) {
+    if (eventHitsIgnoredControl(event.target)) return;
+    // OfV cleans up on every global keyup, not only Space.
+    if (activeVideo) endInteraction();
+    if ((event.code !== "Space" && event.keyCode !== 32) || !spacePress) return;
+
+    const context = spacePress;
+    spacePress = null;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!keyboardState?.suppressKeyUp && isEligible(context.video)) {
+      if (context.video.paused) playVideo(context.video);
+      else context.video.pause();
     }
   }
 
-  function onWindowBlur() {
-    if (activePointerId !== null) {
-      endInteraction(false);
+  function onEligibilityChange() {
+    if (activeVideo && !isEligible(activeVideo)) {
+      endInteraction();
     }
   }
 
-  function onRateChange(event) {
-    if (!armed || !activeVideo || event.target !== activeVideo) {
-      return;
-    }
-
-    applyBoostRate();
-  }
-
-  document.addEventListener("pointerdown", onPointerDown, true);
-  document.addEventListener("pointermove", onPointerMove, true);
-  document.addEventListener("pointerup", onPointerEnd, true);
-  document.addEventListener("pointercancel", onPointerEnd, true);
+  document.addEventListener("mousedown", onMouseDown, true);
+  document.addEventListener("mousemove", onMouseMove, true);
+  document.addEventListener("mouseup", onMouseUp, true);
+  document.addEventListener("dragstart", onDragStart, true);
   document.addEventListener("click", onClickCapture, true);
-  document.addEventListener("ratechange", onRateChange, true);
-
-  document.addEventListener("visibilitychange", onVisibilityChange, true);
-  window.addEventListener("blur", onWindowBlur, true);
-  window.addEventListener("pagehide", onWindowBlur, true);
+  document.addEventListener("keydown", onKeyDown, true);
+  document.addEventListener("keyup", onKeyUp, true);
+  document.addEventListener("visibilitychange", onEligibilityChange, true);
+  document.addEventListener("enterpictureinpicture", onEligibilityChange, true);
+  document.addEventListener("ended", onEligibilityChange, true);
+  document.addEventListener("error", onEligibilityChange, true);
+  document.addEventListener("loadedmetadata", onEligibilityChange, true);
 })();
