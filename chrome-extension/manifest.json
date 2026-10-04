@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Hold to 2x",
   "version": "0.1.0",
-  "description": "Hold pointer down on TVING player video to temporarily boost playback to 2x.",
+  "description": "Hold the left mouse button or Space for temporary 2x video playback. Release to restore. Currently supports TVING.",
   "content_scripts": [
     {
       "matches": [
