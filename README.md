@@ -75,6 +75,12 @@ For bug reports, include the Chrome and extension versions, windowed/fullscreen 
 whether the video was playing or paused, and the steps to reproduce. Do not post
 passwords, cookies, account details, or private DOM captures.
 
+## Privacy
+
+The extension processes player state and mouse/keyboard events locally to recognize
+holds and restore playback. It has no analytics, persistent storage, or its own network
+requests. See the [privacy policy](PRIVACY.md) for details.
+
 ## License
 
 [MIT](LICENSE). Copyright (c) 2026 Junghyeon Park.
