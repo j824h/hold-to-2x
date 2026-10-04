@@ -30,6 +30,7 @@ Extract the ZIP and use Chrome's **Load unpacked** on the extracted directory.
 - `content.js`, unchanged from the working files.
 - `LICENSE` and `PRIVACY.md`.
 - Only PNG icons explicitly declared in the manifest, when present.
+- `THIRD_PARTY_NOTICES.md` whenever icons are included, to retain their source license.
 
 The script stages an explicit file allowlist; it does not recursively zip the project.
 Tests, READMEs, development tools, `.gitignore`, `.DS_Store`, local DOM captures, and

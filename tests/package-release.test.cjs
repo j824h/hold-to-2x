@@ -26,6 +26,7 @@ function fixture(t) {
   fs.writeFileSync(path.join(extension, "content.js"), "// Runtime fixture\n");
   fs.writeFileSync(path.join(repository, "LICENSE"), "MIT License\n");
   fs.writeFileSync(path.join(repository, "PRIVACY.md"), "Local player handling only.\n");
+  fs.writeFileSync(path.join(repository, "THIRD_PARTY_NOTICES.md"), "Icon license fixture.\n");
   return { repository, extension, manifest, saveManifest };
 }
 
@@ -129,7 +130,19 @@ test("declared icon metadata is checked and only declared PNGs are packaged", (t
   f.saveManifest();
   const result = buildPackage({ repository: f.repository, forStore: true,
     outputDirectory: path.join(f.repository, "output") });
-  assert.deepEqual(result.files, ["LICENSE", "PRIVACY.md", "content.js", "icons/icon-128.png", "manifest.json"]);
+  assert.deepEqual(result.files, ["LICENSE", "PRIVACY.md", "THIRD_PARTY_NOTICES.md", "content.js", "icons/icon-128.png", "manifest.json"]);
+  assert.deepEqual(execFileSync("unzip", ["-p", result.archivePath, "THIRD_PARTY_NOTICES.md"]),
+    fs.readFileSync(path.join(f.repository, "THIRD_PARTY_NOTICES.md")));
+});
+
+test("declared icons cannot be shipped without their third-party notices", (t) => {
+  const f = fixture(t);
+  fs.mkdirSync(path.join(f.extension, "icons"));
+  fs.writeFileSync(path.join(f.extension, "icons", "icon-128.png"), iconHeader(128));
+  f.manifest.icons = { "128": "icons/icon-128.png" };
+  f.saveManifest();
+  fs.unlinkSync(path.join(f.repository, "THIRD_PARTY_NOTICES.md"));
+  assert.throws(() => buildPackage({ repository: f.repository }), /THIRD_PARTY_NOTICES/);
 });
 
 test("icon paths cannot escape the icons directory", (t) => {
