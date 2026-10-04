@@ -467,21 +467,22 @@
       armed = true;
       applyBoostRate();
       showBoostOverlay();
-    }, HOLD_DELAY_MS);
 
-    const captureCandidate =
-      (context.root instanceof Element && context.root) ||
-      (event.target instanceof Element && event.target) ||
-      context.video;
+      // Capturing before the hold activates retargets ordinary play/pause clicks.
+      const captureCandidate =
+        (context.root instanceof Element && context.root) ||
+        (event.target instanceof Element && event.target) ||
+        context.video;
 
-    try {
-      if (captureCandidate && typeof captureCandidate.setPointerCapture === "function") {
-        captureCandidate.setPointerCapture(event.pointerId);
-        activeCaptureElement = captureCandidate;
+      try {
+        if (captureCandidate && typeof captureCandidate.setPointerCapture === "function") {
+          captureCandidate.setPointerCapture(event.pointerId);
+          activeCaptureElement = captureCandidate;
+        }
+      } catch (_err) {
+        activeCaptureElement = null;
       }
-    } catch (_err) {
-      activeCaptureElement = null;
-    }
+    }, HOLD_DELAY_MS);
   }
 
   function resetState() {
