@@ -1,0 +1,11 @@
+{
+  "name": "hold-to-2x",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/content.test.cjs tests/package-release.test.cjs",
+    "test:browser": "node tests/browser-smoke.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

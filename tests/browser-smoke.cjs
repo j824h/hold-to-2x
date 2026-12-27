@@ -4,11 +4,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const http = require("node:http");
 const { execFileSync } = require("node:child_process");
 const { chromium } = require("playwright");
+const { buildPackage } = require("../scripts/package-release.cjs");
 
-const source = fs.readFileSync(path.join(__dirname, "../chrome-extension/content.js"), "utf8");
+const origin = "https://www.tving.com";
 const fixture = `<!doctype html><html><head><style>
   body { margin: 0; }
   .cjp-wrap { position: relative; width: 800px; height: 450px; }
@@ -45,6 +45,7 @@ const fixture = `<!doctype html><html><head><style>
       window.controlClicks += 1;
       toggle();
     });
+    document.querySelector("#outside").addEventListener("click", () => window.controlClicks += 1);
     document.querySelector(".con__togglePlay").addEventListener("blur", () => window.controlBlurs += 1);
     document.querySelector("#fullscreen").addEventListener("click", () => {
       document.querySelector(".cjp-wrap").requestFullscreen();
@@ -58,26 +59,34 @@ const fixture = `<!doctype html><html><head><style>
 
 async function run() {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "tving2x-smoke-"));
-  let server;
-  let browser;
+  let context;
   try {
+    const { archivePath } = buildPackage({ outputDirectory: directory });
+    const extension = path.join(directory, "extension");
+    execFileSync("unzip", ["-q", archivePath, "-d", extension]);
     const clip = path.join(directory, "clip.webm");
     execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=black:s=640x360:r=10",
       "-t", "30", "-c:v", "libvpx-vp9", "-an", clip]);
-    server = http.createServer((request, response) => {
-      response.setHeader("Content-Type", request.url === "/clip.webm" ? "video/webm" : "text/html");
-      response.end(request.url === "/clip.webm" ? fs.readFileSync(clip) : fixture);
-    });
-    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-    browser = await chromium.launch({
-      executablePath: process.env.CHROME_PATH || (process.platform === "darwin"
-        ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : undefined),
+    const executablePath = process.env.CHROME_PATH || (process.platform === "darwin"
+      ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : chromium.executablePath());
+    context = await chromium.launchPersistentContext("", {
+      executablePath,
       headless: true,
-      args: ["--autoplay-policy=no-user-gesture-required"]
+      viewport: { width: 1200, height: 800 },
+      ignoreDefaultArgs: ["--disable-extensions"],
+      args: ["--enable-unsafe-extension-debugging", "--autoplay-policy=no-user-gesture-required"]
     });
-    const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
-    await page.addInitScript({ content: source });
-    await page.goto("http://127.0.0.1:" + server.address().port);
+    const session = await context.browser().newBrowserCDPSession();
+    await session.send("Extensions.loadUnpacked", { path: extension });
+    // Exercise the real manifest match in a disposable profile. Serve every page request locally.
+    await context.route("**/*", route => {
+      const url = route.request().url();
+      if (url === origin + "/") return route.fulfill({ contentType: "text/html", body: fixture });
+      if (url === origin + "/clip.webm") return route.fulfill({ contentType: "video/webm", path: clip });
+      return route.abort();
+    });
+    const page = await context.newPage();
+    await page.goto(origin + "/");
     await page.waitForFunction(() => Number.isFinite(document.querySelector("video").duration));
     const state = () => page.evaluate(() => ({
       rate: document.querySelector("video").playbackRate,
@@ -99,7 +108,8 @@ async function run() {
       const before = await state();
       await page.mouse.move(250, 180);
       await page.mouse.down();
-      await page.waitForFunction(() => document.querySelector("video").playbackRate === 2);
+      await page.waitForFunction(() => document.querySelector("video").playbackRate === 2 &&
+        window.boostStartedAt >= window.pressStartedAt);
       const timing = await page.evaluate(() => window.boostStartedAt - window.pressStartedAt);
       assert.ok(timing >= 490, "The boost must not activate before the 500 ms timer.");
       assert.equal((await state()).paused, false);
@@ -153,6 +163,17 @@ async function run() {
     assert.equal((await state()).controlBlurs, 5);
     console.log("PASS: five consecutive control-click -> hold gestures work through native button blur.");
 
+    const surface = page.locator(".cjp__ui-control-bg");
+    const playButton = page.locator(".con__togglePlay");
+    const clicksBeforeEnter = (await state()).controlClicks;
+    await surface.focus();
+    await page.keyboard.press("Tab");
+    assert.equal(await playButton.evaluate(button => button === document.activeElement), true);
+    await page.keyboard.press("Enter");
+    assert.equal((await state()).controlClicks, clicksBeforeEnter + 1);
+    assert.equal((await state()).paused, true);
+    console.log("PASS: Enter activates the player button after a mouse hold.");
+
     await page.locator("#fullscreen").click();
     await page.waitForFunction(() => Boolean(document.fullscreenElement));
     await baseline();
@@ -166,7 +187,7 @@ async function run() {
     await page.evaluate(() => document.exitFullscreen());
     console.log("PASS: the TVING badge remains in the fullscreen host.");
 
-    await page.locator(".cjp__ui-control-bg").focus();
+    await surface.focus();
     await baseline();
     await page.keyboard.down("Space");
     assert.equal((await state()).paused, false);
@@ -185,14 +206,34 @@ async function run() {
     }
     console.log("PASS: short and long Space gestures match the saved playback state.");
 
+    for (const active of [false, true]) {
+      await baseline(true);
+      await surface.focus();
+      const before = await state();
+      await page.keyboard.down("Space");
+      if (active) await page.waitForFunction(() => document.querySelector("video").playbackRate === 2);
+      await page.keyboard.press("Tab");
+      // The player controls are hidden during a boost, so Tab reaches the outside button.
+      const target = active ? page.locator("#outside") : playButton;
+      assert.equal(await target.evaluate(button => button === document.activeElement), true);
+      await page.keyboard.down("Space"); // Auto-repeat after the focus change.
+      await page.keyboard.up("Space");
+      if (!active) await page.waitForTimeout(550);
+      const after = await state();
+      assert.equal(after.controlClicks, before.controlClicks);
+      assert.equal(after.paused, true);
+      assert.equal(after.rate, 1.25);
+      assert.equal(after.badge, false);
+    }
+    console.log("PASS: Tab during a pending or active Space hold leaves no playback or button activation.");
+
     await page.locator("#text").focus();
     await page.keyboard.type("a b");
     assert.equal(await page.locator("#text").inputValue(), "a b");
     assert.equal((await state()).rate, 1.25);
     console.log("PASS: typing and form controls are unaffected.");
   } finally {
-    if (browser) await browser.close();
-    if (server) await new Promise((resolve) => server.close(resolve));
+    if (context) await context.close();
     fs.rmSync(directory, { recursive: true, force: true });
   }
 }
