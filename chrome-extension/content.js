@@ -569,7 +569,8 @@
   }
 
   function onClickCapture(event) {
-    if (!mousePress?.suppressClick || !(event.target instanceof Element) ||
+    // Keyboard activation has no mouse click count and starts no new mousedown.
+    if (event.detail === 0 || !mousePress?.suppressClick || !(event.target instanceof Element) ||
         !mousePress.root?.contains(event.target)) {
       return;
     }
@@ -588,13 +589,20 @@
     return { root: playerRoot.closest(".cjp-wrap") || playerRoot, video };
   }
 
+  function isSpaceKey(event) {
+    return event.code === "Space" || event.keyCode === 32;
+  }
+
   function onKeyDown(event) {
+    const space = isSpaceKey(event);
+    if (space && !event.repeat) spacePress = null;
     if (!event.repeat && keyboardState) keyboardState.suppressKeyUp = false;
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-    const context = resolveKeyboardContext(event);
+    // After Tab, a repeated Space must not start a press on the newly focused button.
+    const context = space && event.repeat ? spacePress : resolveKeyboardContext(event);
     if (!context) return;
     keyboardState = keyboardState || { suppressKeyUp: false };
-    if (event.code !== "Space" && event.keyCode !== 32) return;
+    if (!space) return;
 
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -605,16 +613,17 @@
   }
 
   function onKeyUp(event) {
-    if (eventHitsIgnoredControl(event.target)) return;
+    const context = isSpaceKey(event) ? spacePress : null;
+    const onControl = eventHitsIgnoredControl(event.target);
+    if (onControl && !context) return;
     // OfV cleans up on every global keyup, not only Space.
     if (activeVideo) endInteraction();
-    if ((event.code !== "Space" && event.keyCode !== 32) || !spacePress) return;
+    if (!context) return;
 
-    const context = spacePress;
     spacePress = null;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (!keyboardState?.suppressKeyUp && isEligible(context.video)) {
+    if (!onControl && !keyboardState?.suppressKeyUp && isEligible(context.video)) {
       if (context.video.paused) playVideo(context.video);
       else context.video.pause();
     }

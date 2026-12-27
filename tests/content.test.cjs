@@ -227,6 +227,17 @@ test("release restores speed; the consumed-press flag lasts until the next playe
   assert.equal(p.dispatch("click").defaultPrevented, false);
 });
 
+test("a mouse hold suppresses its release click but allows keyboard activation of player buttons", () => {
+  const p = createPlayer();
+  p.dispatch("mousedown");
+  p.advance(500);
+  p.dispatch("mouseup");
+  assert.equal(p.dispatch("click", p.surface, { detail: 1 }).defaultPrevented, true);
+  const click = p.dispatch("click", p.control, { detail: 0 });
+  assert.equal(click.defaultPrevented, false);
+  assert.equal(click.stopped, false);
+});
+
 test("movement of exactly 10 px before activation cancels the hold", () => {
   const p = createPlayer();
   p.dispatch("mousedown");
@@ -435,10 +446,30 @@ test("repeated Space keydowns do not restart the 500 ms timer", () => {
 test("Space on a button or modified Space is left to the page", () => {
   const p = createPlayer();
   assert.equal(p.dispatch("keydown", p.control).defaultPrevented, false);
+  assert.equal(p.dispatch("keydown", p.control, { repeat: true }).defaultPrevented, false);
+  assert.equal(p.dispatch("keyup", p.control).defaultPrevented, false);
   assert.equal(p.dispatch("keydown", p.surface, { ctrlKey: true }).defaultPrevented, false);
   p.advance(500);
   assert.equal(p.video.playbackRate, 1.25);
 });
+
+for (const active of [false, true]) {
+  test("releasing Space on a button cancels " + (active ? "an active" : "a pending") + " hold without toggling", () => {
+    const p = createPlayer({ paused: true });
+    p.dispatch("keydown");
+    p.advance(active ? 500 : 100);
+    assert.equal(p.video.playbackRate, active ? 2 : 1.25);
+    const button = active ? p.outside : p.control;
+    assert.equal(p.dispatch("keydown", button, { repeat: true }).defaultPrevented, true);
+    assert.equal(p.dispatch("keyup", button).defaultPrevented, true);
+    p.advance(500);
+    assert.equal(p.video.playbackRate, 1.25);
+    assert.equal(p.video.paused, true);
+    assert.equal(p.video.playCalls, active ? 1 : 0);
+    assert.equal(p.badgeVisible(), false);
+    assert.equal(p.dispatch("keyup").defaultPrevented, false);
+  });
+}
 
 test("mouse and Space share a timer rather than restarting each other's holds", () => {
   const p = createPlayer();
