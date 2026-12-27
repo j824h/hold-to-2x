@@ -20,12 +20,13 @@ Vibe-coded (AI-assisted). It works for me on my setup.
 - Once activated, movement does not cancel the boost; mouse release anywhere in the document ends it
 - A paused video plays temporarily during the hold and pauses again on release
 - A short Space press toggles play/pause on key release; a boosted Space release does not toggle
+- If focus moves to a control during Space, releasing cancels the timer or restores playback. Repeats do not activate that control.
 - Mouse and Space share one timer; repeated keydowns do not restart it
 - Shows a TVING-style `2x` badge while hold boost is active
 - Badge renders correctly in fullscreen
 - Badge position is near the top-center of the video (YouTube-like placement)
 - Hides TVING controls during the boost and shows them on release
-- A per-press flag blocks clicks after activation and resets on the next player mousedown, with no timed suppression window
+- A per-press flag blocks mouse clicks after activation until the next player mousedown. Keyboard activation of controls still works.
 - Ignores control UI targets (`button`, slider/controls layers, etc.)
 - Uses mouse events and document-level release tracking, without pointer capture or a blur cancellation handler
 - Cancels when the page becomes hidden or the video becomes ineligible (live, ended, error, or picture-in-picture)
@@ -61,15 +62,22 @@ curl -fsSLo /tmp/youtube-hold-reference.js 'https://www.youtube.com/s/player/8ab
 YOUTUBE_PLAYER_SOURCE=/tmp/youtube-hold-reference.js node --test tests/content.test.cjs
 ```
 
-The isolated browser smoke test requires Playwright, Chrome, and `ffmpeg`:
+The browser test needs Node.js 20 or newer, npm, `zip`, `unzip`, `ffmpeg` with VP9
+encoding, and a recent desktop Chrome with support for `Extensions.loadUnpacked`.
+On macOS it uses Google Chrome in `/Applications`. Set `CHROME_PATH` to override
+the browser executable. On other platforms the default is Playwright's Chromium,
+which you can install with `npx playwright install chromium` after `npm ci`.
 
 ```sh
-node tests/browser-smoke.cjs
+npm ci
+npm run test:browser
 ```
 
-It generates a local test clip and opens a separate headless browser. It does not use or
-modify your open browser tabs. These tests verify the gesture implementation, not every
-interaction with the live TVING service.
+The test builds and extracts a release ZIP, then loads it in a temporary headless
+profile with extension debugging enabled. Playwright intercepts the TVING URL
+so the manifest matches. It serves a local player and a generated clip and blocks
+other page requests. The test leaves your open tabs alone. The
+[live TVING checks](../docs/store-listing.md#reviewer-test-instructions) remain separate.
 
 ## License
 

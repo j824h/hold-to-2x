@@ -30,6 +30,23 @@ The initial GitHub release should be marked as a prerelease and explicitly say:
 TVING-only support, desktop mouse/Space input, on-demand playback, no live/PiP support,
 and no Chrome Web Store listing yet. Attach the ZIP and matching `.sha256` file.
 
+### Signed-out preview check, 2026-12-27
+
+Tested the extracted 0.1.0 working-tree ZIP in headless Chrome 159.0.8154.113 on
+TVING's public three-minute on-demand preview. ZIP SHA-256 was
+`fcd0dc88868d222b7c18a90fe932dc27f8def26eb1bc0bd414599c4b63a0d5e3`.
+
+- Short clicks and Space taps toggled playback. Mouse and Space holds restored
+  both playing and paused states. The badge stayed centered in fullscreen.
+- Repeated play/pause clicks and holds worked. Enter activated play/pause after
+  a mouse hold. Tabbing to a button before or after Space activated, then
+  releasing Space, left no boost or unintended toggle.
+- Holding progress and volume controls caused no boost. The preview had no
+  speed menu, so the 1.25x restoration check used the video's playback rate
+  directly. Text input was tested on the local fixture.
+
+The full signed-in player and its speed menu still need verification on the release build.
+
 ## Before Store Submission
 
 - [x] Start from a standard symbolic asset with minimal AI-assisted layout; retain its

@@ -62,14 +62,23 @@ been tested. Suggest a player or report a problem through
 
 ## Development
 
-Run the gesture tests from the repository root:
+The extension needs no build step. For development, use Node.js 20 or newer with
+npm, `zip`, and `unzip`. Run the gesture and packaging tests from the repository root.
 
 ```sh
-node --test tests/content.test.cjs
+npm test
 ```
 
-See [implementation notes and browser tests](chrome-extension/README.md) for detailed
-behavior, the reference implementation, and the isolated browser smoke test.
+For the packaged extension smoke test, install the locked Playwright dependency
+and have Chrome and `ffmpeg` available.
+
+```sh
+npm ci
+npm run test:browser
+```
+
+See [implementation notes and browser tests](chrome-extension/README.md) for
+browser setup, the optional reference comparison, and test coverage.
 
 To build a minimal release ZIP and its checksum, see [release packaging](docs/packaging.md).
 
